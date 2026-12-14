@@ -17,7 +17,8 @@ let package = Package(
         .executableTarget(
             name: "AgentMonitor",
             dependencies: ["AgentMonitorCore"],
-            path: "Sources/AgentMonitor"
+            path: "Sources/AgentMonitor",
+            resources: [.copy("Resources/ssh-probe.py")]
         ),
         .executableTarget(
             name: "agent-monitor-hook",

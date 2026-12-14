@@ -183,6 +183,8 @@ ${B}Usage:${R} agent-monitor [command]
   ${B}hooks${R} [install|uninstall|status]
                       Codex approval hooks (shows when Codex waits on you)
   ${B}transparent${R} <0-100>  Hover card transparency (0 solid, 100 blur only; default 20)
+  ${B}ssh${R} <destination|list|on|off>
+                      Monitor agents on SSH hosts
   ${B}dump${R}                Print every session as JSON
   ${B}update${R}              Update to the latest release
   ${B}uninstall${R}           Remove Agent Monitor
@@ -211,6 +213,7 @@ case "${1:-run}" in
     esac ;;
   stop) stop_running; ok "Agent Monitor stopped." ;;
   status) cmd_status ;;
+  ssh) shift; exec "$BIN" ssh "$@" ;;
   hooks) shift; exec "$BIN" hooks "$@" ;;
   transparent | transparency) shift; exec "$BIN" transparent "$@" ;;
   dump) exec "$BIN" dump ;;

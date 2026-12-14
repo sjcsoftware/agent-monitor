@@ -19,6 +19,9 @@ for arch in arm64 x86_64; do
   swift build -c release --triple "$triple" >/dev/null
   out="$(swift build -c release --triple "$triple" --show-bin-path)"
   mkdir -p "$STAGE/$arch"
+  if [ "$arch" = arm64 ]; then
+    cp -R "$out/AgentMonitor_AgentMonitor.bundle" "$STAGE/"
+  fi
   cp "$out/AgentMonitor" "$out/agent-monitor-hook" "$STAGE/$arch/"
 done
 
@@ -28,6 +31,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 for exe in AgentMonitor agent-monitor-hook; do
   lipo -create "$STAGE/arm64/$exe" "$STAGE/x86_64/$exe" -output "$APP/Contents/MacOS/$exe"
 done
+cp -R "$STAGE/AgentMonitor_AgentMonitor.bundle" "$APP/Contents/Resources/"
 rm -rf "$STAGE"
 sed -e "s/__VERSION__/$VERSION/" -e "s/__BUILD__/$BUILD/" Resources/Info.plist > "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"

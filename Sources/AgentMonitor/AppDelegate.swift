@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = SessionStore()
     private lazy var collector = Collector.standard(procs: procs)
     private lazy var locator = TerminalLocator(procs: procs)
+    private lazy var ssh = SSHMonitor(procs: procs)
     private var strip: StripController!
     private var card: CardController!
 
@@ -43,10 +44,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.card.update(cards)
         }
 
-        collector.start { [weak self] sessions, now in
+        collector.start(additional: { [ssh] in ssh.sessions() }) { [weak self] sessions, now in
             guard let self else { return }
             self.store.apply(sessions, now: now)
-            self.locator.prune(alive: Set(sessions.map(\.pid)))
+            self.locator.prune(alive: Set(sessions.filter { $0.remote == nil }.map(\.pid)))
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.offerCodexHooks() }
         DistributedNotificationCenter.default().addObserver(forName: Settings.changed, object: nil, queue: .main) { [weak self] note in
@@ -56,6 +57,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         collector.stop()
+        ssh.stop()
     }
 
     // MARK: - Menu

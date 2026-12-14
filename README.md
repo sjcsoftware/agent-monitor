@@ -35,6 +35,7 @@
 - [Requirements](#requirements)
 - [Install](#install)
 - [Usage](#usage)
+- [SSH monitoring](#ssh-monitoring)
 - [Codex approvals](#codex-approvals)
 - [Build from source](#build-from-source)
 - [Acknowledgments](#acknowledgments)
@@ -115,6 +116,43 @@ In the menu bar:
 | Right-click the strip | Toggle Codex approval hooks, or quit |
 
 > The first click on a Ghostty, Terminal, or iTerm2 session asks for permission to control that app, so Agent Monitor can select the exact tab. For other terminals, granting **Accessibility** lets it raise the exact window.
+
+## SSH monitoring
+
+Register each host once using the same destination you use with `ssh`.
+
+```sh
+agent-monitor ssh home-workstation
+agent-monitor ssh alex@192.0.2.4
+agent-monitor ssh list
+agent-monitor ssh off --home-workstation
+agent-monitor ssh on --home-workstation
+agent-monitor ssh off
+agent-monitor ssh on
+```
+
+The Mac starts the collector when it sees an active OpenSSH connection to a
+registered destination. It stops the collector and hides that host's icons
+when the last matching connection ends. Global on/off preserves each host's
+setting. `ssh list` shows both the saved setting and the live connection state.
+
+The host needs Python 3 on a Linux or macOS account that can read its own agent
+files. Agent Monitor sends the read-only collector over SSH and receives
+session summaries. There is no remote Agent Monitor installation or running
+service to set up. OpenSSH must already trust the host key and have a
+noninteractively usable key or SSH agent. Put connection options such as
+`Port` in `~/.ssh/config` so the monitor and your terminal use the same settings.
+
+Remote icons have a per-host dashed border. On hover, the host appears in smaller gray text beneath the project folder.
+Click to focus the associated local SSH terminal when the connection can be
+matched. With shared transports, address translation, and VS Code Remote - SSH,
+Agent Monitor also uses window titles and workspace names to choose a window.
+Window title matching requires macOS Accessibility access. If several windows
+look identical to macOS, Agent Monitor falls back to a matching SSH client.
+
+Remote Claude, Codex, and Copilot sessions are detected from live processes and
+their session files. Some state depends on what the agent records. For example,
+Codex approvals that are visible only in its terminal UI may show as working.
 
 ## Codex approvals
 

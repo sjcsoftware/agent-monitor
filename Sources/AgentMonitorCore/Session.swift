@@ -19,7 +19,7 @@ public enum SessionState: String, Codable, Sendable {
 }
 
 /// Raw per-session data produced by a provider.
-public struct Session: Equatable, Sendable {
+public struct Session: Codable, Equatable, Sendable {
     public var kind: AgentKind
     public var pid: Int32
     public var cwd: String
@@ -40,7 +40,16 @@ public struct Session: Equatable, Sendable {
     public var tin: Int
     public var tout: Int
 
-    public var id: String { "\(kind.rawValue)-\(pid)" }
+    public var remote: RemoteSession?
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, pid, cwd, title, model, effort, state, waiting, since, started, active, ctx, ctxmax, tin, tout
+    }
+
+    public var id: String {
+        let local = "\(kind.rawValue)-\(pid)"
+        return remote.map { "\($0.host.destination):\(local):\(started)" } ?? local
+    }
 
     public init(kind: AgentKind, pid: Int32, cwd: String = "", title: String = "", model: String = "",
                 effort: String = "", state: SessionState = .ready, waiting: String = "", since: Double = 0,
@@ -70,6 +79,8 @@ public struct CardModel: Equatable, Codable, Sendable {
     public var pid: Int32
     public var title: String
     public var proj: String
+    public var sshHost: String?
+    public var dashPattern: [Double]?
     public var model: String
     public var effort: String
     public var state: SessionState
@@ -90,7 +101,14 @@ public struct CardModel: Equatable, Codable, Sendable {
         kind = s.kind
         pid = s.pid
         title = s.title.isEmpty ? "new session" : s.title
-        proj = Format.project(s.cwd, home: home)
+        if let remote = s.remote {
+            let directory = (s.cwd as NSString).lastPathComponent
+            proj = directory.isEmpty ? "?" : directory
+            sshHost = remote.host.name
+            dashPattern = remote.host.dashPattern
+        } else {
+            proj = Format.project(s.cwd, home: home)
+        }
         model = Format.model(s.model)
         effort = s.effort
         state = s.state

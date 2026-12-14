@@ -58,14 +58,14 @@ public final class Collector {
     }
 
     /// Calls `publish` on the main queue after every tick.
-    public func start(interval: Double = 1, publish: @escaping ([Session], Double) -> Void) {
+    public func start(interval: Double = 1, additional: @escaping () -> [Session] = { [] }, publish: @escaping ([Session], Double) -> Void) {
         timer?.cancel()
         let t = DispatchSource.makeTimerSource(queue: queue)
         t.schedule(deadline: .now(), repeating: interval, leeway: .milliseconds(100))
         t.setEventHandler { [weak self] in
             guard let self else { return }
             let now = Date().timeIntervalSince1970
-            let sessions = self.collect(now: now)
+            let sessions = self.collect(now: now) + additional()
             DispatchQueue.main.async { publish(sessions, now) }
         }
         timer = t

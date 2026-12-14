@@ -145,8 +145,14 @@ final class CardView: NSView {
         }
         let rightW = min(ceil(model.size().width) + 13 + 7, rowW * 0.6)
         let rightX = rowX + rowW - rightW
+        let dirX = rowX + 20
+        let dirW = max(0, rightX - 12 - dirX)
         icon("folder", Theme.accentHi, at: NSPoint(x: rowX, y: textY), lineHeight: Layout.rowTextH)
-        text(m.proj, Fonts.dir, Theme.text, in: NSRect(x: rowX + 20, y: textY, width: max(0, rightX - 12 - rowX - 20), height: Layout.rowTextH))
+        text(m.proj, Fonts.dir, Theme.text, in: NSRect(x: dirX, y: textY, width: dirW, height: Layout.rowTextH))
+        if let host = m.sshHost {
+            text(host, Fonts.hint, Theme.subtext,
+                 in: NSRect(x: dirX, y: textY + Layout.rowTextH + 1, width: dirW, height: Theme.lineHeight(Fonts.hint)))
+        }
         icon("cpu", Theme.accentHi, at: NSPoint(x: rightX, y: textY), lineHeight: Layout.rowTextH)
         draw(model, in: NSRect(x: rightX + 20, y: textY, width: rightW - 20, height: Layout.rowTextH))
 

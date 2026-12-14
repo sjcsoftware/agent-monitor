@@ -9,12 +9,13 @@ final class PillView: NSView {
 
     private let content = CALayer()
     private let bg = CALayer()
+    private let outline = CAShapeLayer()
     private let icon = CAShapeLayer()
     private var size: CGFloat = 0
     private(set) var state: SessionState = .ready
     private var hovered = false
 
-    init(id: String, kind: AgentKind, state: SessionState) {
+    init(id: String, kind: AgentKind, state: SessionState, dashPattern: [Double]? = nil) {
         self.id = id
         self.kind = kind
         self.state = state
@@ -24,6 +25,10 @@ final class PillView: NSView {
         icon.fillRule = AgentIcons.usesEvenOdd(kind) ? .evenOdd : .nonZero
         bg.borderWidth = 1
         content.addSublayer(bg)
+        outline.fillColor = nil
+        outline.lineWidth = 1
+        outline.lineDashPattern = dashPattern?.map { NSNumber(value: $0) }
+        content.addSublayer(outline)
         content.addSublayer(icon)
         layer?.addSublayer(content)
         Theme.instantly(applyColors)
@@ -41,6 +46,9 @@ final class PillView: NSView {
             content.frame = CGRect(x: 0, y: 0, width: s, height: s)
             bg.frame = content.bounds
             bg.cornerRadius = 11 * scale
+            outline.frame = content.bounds
+            outline.path = CGPath(roundedRect: content.bounds.insetBy(dx: 0.5, dy: 0.5),
+                                  cornerWidth: 11 * scale, cornerHeight: 11 * scale, transform: nil)
             icon.path = AgentIcons.path(kind, size: iconSize)
             icon.frame = CGRect(x: ((s - iconSize) / 2).rounded(), y: ((s - iconSize) / 2).rounded(), width: iconSize, height: iconSize)
         }
@@ -55,6 +63,9 @@ final class PillView: NSView {
     private func applyColors() {
         let color = Theme.state(state)
         icon.fillColor = color.cgColor
+        let dashed = !hovered && outline.lineDashPattern != nil
+        bg.borderWidth = dashed ? 0 : 1
+        outline.strokeColor = dashed ? color.withAlphaComponent(0.85).cgColor : nil
         if hovered {
             bg.backgroundColor = Theme.surface.withAlphaComponent(0.6).cgColor
             bg.borderColor = Theme.accent.withAlphaComponent(0.22).cgColor
@@ -210,7 +221,7 @@ final class StripController: NSObject {
         for id in ids where leaving.remove(id) != nil { pills[id]?.restore() }
         for id in ids where pills[id] == nil {
             guard let card = cards[id] else { continue }
-            let pill = PillView(id: id, kind: card.kind, state: card.state)
+            let pill = PillView(id: id, kind: card.kind, state: card.state, dashPattern: card.dashPattern)
             pill.onHover = { [weak self] p, inside in self?.onHover?(p.id, p, inside) }
             pills[id] = pill
             container.addSubview(pill)

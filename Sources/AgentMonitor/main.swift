@@ -4,6 +4,8 @@ import AppKit
 let args = Array(CommandLine.arguments.dropFirst())
 
 switch args.first {
+case "ssh":
+    exit(Commands.ssh(Array(args.dropFirst())))
 case "dump":
     exit(Commands.dump())
 case "hooks":
@@ -18,7 +20,7 @@ case "version", "--version", "-v":
 case nil, "run":
     break
 default:
-    fputs("usage: AgentMonitor [run|dump|hooks|transparent|version]\n", stderr)
+    fputs("usage: AgentMonitor [run|dump|ssh|hooks|transparent|version]\n", stderr)
     exit(2)
 }
 

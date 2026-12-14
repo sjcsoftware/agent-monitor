@@ -37,12 +37,55 @@ final class TerminalLocator {
     }
 
     func focus(_ session: Session) {
+        if let remote = session.remote {
+            focusRemote(session, remote: remote)
+            return
+        }
         guard let target = cache[session.pid].flatMap({ $0.app.isTerminated ? nil : $0 }) ?? resolve(session.pid) else {
             focusLog.info("no terminal app found for pid \(session.pid, privacy: .public)")
             return
         }
         cache[session.pid] = target
         focusLog.info("focus pid \(session.pid, privacy: .public) in \(target.app.bundleIdentifier ?? "?", privacy: .public) tty \(target.tty ?? "-", privacy: .public)")
+        focus(target, hints: [session.title, Format.project(session.cwd, home: Paths.home)])
+    }
+
+    private func focusRemote(_ session: Session, remote: RemoteSession) {
+        let targets = remote.connectionPids.compactMap { pid -> (Int32, Target)? in
+            guard procs.info(pid)?.name == "ssh",
+                  SSHHosts.destination(arguments: procs.arguments(pid)) == remote.host.destination,
+                  let target = resolve(pid) else { return nil }
+            return (pid, target)
+        }
+        let exact = targets.filter { remote.exactPids.contains($0.0) }
+        let directory = (session.cwd as NSString).lastPathComponent
+        let workspace = [session.title, directory, session.cwd]
+        let host = [remote.host.name, remote.host.destination]
+        if exact.count == 1, let target = exact.first?.1, target.tty != nil {
+            focus(target, hints: workspace + host)
+            return
+        }
+        let candidates = exact.isEmpty ? targets : exact
+        var seen = Set<Int32>()
+        var best: (app: NSRunningApplication, window: AXUIElement, score: Int)?
+        for (_, target) in candidates where seen.insert(target.app.processIdentifier).inserted {
+            for (window, title) in windows(of: target.app) {
+                let matches: ([String]) -> Bool = { hints in hints.contains {
+                    $0.count > 1 && title.localizedCaseInsensitiveContains($0)
+                } }
+                let score = (matches(workspace) ? 2 : 0) + (matches(host) ? 1 : 0)
+                if score > (best?.score ?? 0) { best = (target.app, window, score) }
+            }
+        }
+        if let best {
+            best.app.activate()
+            raise(best.window)
+        } else if let target = candidates.first?.1 {
+            focus(target, hints: workspace + host)
+        }
+    }
+
+    private func focus(_ target: Target, hints: [String]) {
         if let tmux = target.tmux { selectTmuxPane(tmux) }
         let bundle = target.app.bundleIdentifier ?? ""
         switch bundle {
@@ -60,7 +103,7 @@ final class TerminalLocator {
             break
         }
         activate(target.app)
-        raiseWindow(of: target.app, matching: [session.title, Format.project(session.cwd, home: Paths.home)])
+        raiseWindow(of: target.app, matching: hints)
     }
 
     // MARK: - Resolution
@@ -134,20 +177,30 @@ final class TerminalLocator {
 
     /// Raises the window whose title mentions the session (needs Accessibility; silently skipped otherwise).
     private func raiseWindow(of app: NSRunningApplication, matching hints: [String]) {
-        guard AXIsProcessTrusted() else { return }
+        let needles = hints.filter { $0.count > 1 && $0 != "~" && $0 != "new session" }
+        if let (window, _) = windows(of: app).first(where: { _, title in
+            needles.contains { title.localizedCaseInsensitiveContains($0) }
+        }) {
+            raise(window)
+        }
+    }
+
+    private func windows(of app: NSRunningApplication) -> [(AXUIElement, String)] {
+        guard AXIsProcessTrusted() else { return [] }
         let axApp = AXUIElementCreateApplication(app.processIdentifier)
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(axApp, kAXWindowsAttribute as CFString, &value) == .success,
-              let windows = value as? [AXUIElement] else { return }
-        let needles = hints.filter { $0.count > 1 && $0 != "~" && $0 != "new session" }
-        for window in windows {
+              let windows = value as? [AXUIElement] else { return [] }
+        return windows.compactMap { window in
             var title: CFTypeRef?
             AXUIElementCopyAttributeValue(window, kAXTitleAttribute as CFString, &title)
-            guard let t = title as? String, needles.contains(where: { t.localizedCaseInsensitiveContains($0) }) else { continue }
-            AXUIElementPerformAction(window, kAXRaiseAction as CFString)
-            AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
-            return
+            return (title as? String).map { (window, $0) }
         }
+    }
+
+    private func raise(_ window: AXUIElement) {
+        AXUIElementPerformAction(window, kAXRaiseAction as CFString)
+        AXUIElementSetAttributeValue(window, kAXMainAttribute as CFString, kCFBooleanTrue)
     }
 
     private func runAppleScript(_ source: String) -> Bool {
